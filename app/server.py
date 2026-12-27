@@ -360,6 +360,8 @@ class Handler(BaseHTTPRequestHandler):
             return self.json(scan.export_progress())
         if parts[1:] == ["export", "preview"] and method == "GET":
             return self.export_preview(scan, query)
+        if parts[1:] == ["export", "stop"] and method == "POST":  # the running export ends at its next step
+            return self.json({"stopping": scan.stop_export()})
         if parts[1:] == ["export"] and method == "POST":
             return self.export(scan)
         return self.json({"error": "not found"}, 404)
@@ -471,6 +473,8 @@ class Handler(BaseHTTPRequestHandler):
             if results is None:
                 return self.json({"error": "an export is running"}, 409)
             out = {"results": results, "seconds": round(time.time() - started, 1)}
+            if scan.export_stopped:
+                out["stopped"] = True
             if scan.export_dust["repaired"] or scan.export_dust["unrepaired"]:
                 out["dust"] = scan.export_dust
             return self.json(out)
@@ -479,6 +483,8 @@ class Handler(BaseHTTPRequestHandler):
         if files is None:
             return self.json({"error": "an export is running"}, 409)
         out = {"files": files, "seconds": round(time.time() - started, 1)}
+        if scan.export_stopped:
+            out["stopped"] = True
         if scan.export_note:
             out["note"] = scan.export_note
         if opts["optisave"]:
